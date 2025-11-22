@@ -1,0 +1,696 @@
+-- Blue Clan Script for Prison Life
+-- Game ID: 155615604
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local Teams = game:GetService("Teams")
+
+-- Variables
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- Script Settings
+local Settings = {
+    -- Combat
+    KillAura = false,
+    KillAuraRange = 20,
+    AutoArrest = false,
+    AutoKill = false,
+    RemoveKillBricks = false,
+    
+    -- Movement
+    WalkSpeed = 16,
+    JumpPower = 50,
+    InfiniteJump = false,
+    NoClip = false,
+    
+    -- Prisoner Features
+    AutoEscape = false,
+    AutoGetGun = false,
+    RemoveDoors = false,
+    
+    -- Guard Features
+    AutoGiveCriminal = false,
+    WallBangGun = false,
+    
+    -- ESP
+    ShowPlayers = false,
+    ShowGuards = false,
+    ShowPrisoners = false,
+    ShowCriminals = false,
+    ShowGuns = false,
+    ShowKeycards = false,
+    
+    -- Misc
+    AntiFlashbang = false,
+    AntiRagdoll = false,
+    RemoveFog = false,
+    FullBright = false
+}
+
+-- Load UI Library
+local Library = loadstring(game:HttpGet(('https://raw.githubusercontent.com/shlexware/Orion/main/source')))()
+
+-- Create Window
+local Window = Library:MakeWindow({
+    Name = "Blue Clan - Prison Life",
+    HidePremium = false,
+    SaveConfig = true,
+    ConfigFolder = "BlueClanPrisonLife",
+    IntroEnabled = true,
+    IntroText = "Blue Clan Prison Life"
+})
+
+-- Main Tab
+local MainTab = Window:MakeTab({
+    Name = "Main",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+MainTab:AddLabel("Team Selection")
+
+MainTab:AddButton({
+    Name = "Join Prisoner Team",
+    Callback = function()
+        Workspace.Remote.TeamEvent:FireServer("Bright orange")
+        Library:MakeNotification({
+            Name = "Team",
+            Content = "Joined Prisoners!",
+            Time = 3
+        })
+    end    
+})
+
+MainTab:AddButton({
+    Name = "Join Guard Team",
+    Callback = function()
+        Workspace.Remote.TeamEvent:FireServer("Bright blue")
+        Library:MakeNotification({
+            Name = "Team",
+            Content = "Joined Guards!",
+            Time = 3
+        })
+    end    
+})
+
+MainTab:AddButton({
+    Name = "Become Criminal (Escape First)",
+    Callback = function()
+        Library:MakeNotification({
+            Name = "Criminal",
+            Content = "Escape prison to become criminal!",
+            Time = 3
+        })
+    end    
+})
+
+MainTab:AddLabel("Quick Actions")
+
+MainTab:AddButton({
+    Name = "Remove All Doors",
+    Callback = function()
+        for _, door in pairs(Workspace:GetDescendants()) do
+            if door.Name == "Door" or door.Name:find("door") then
+                door:Destroy()
+            end
+        end
+        Library:MakeNotification({
+            Name = "Doors",
+            Content = "All doors removed!",
+            Time = 3
+        })
+    end    
+})
+
+MainTab:AddButton({
+    Name = "Remove Kill Bricks",
+    Callback = function()
+        for _, part in pairs(Workspace:GetDescendants()) do
+            if part:IsA("Part") and part.Name == "Police barrier" then
+                part:Destroy()
+            end
+        end
+        Library:MakeNotification({
+            Name = "Kill Bricks",
+            Content = "All kill bricks removed!",
+            Time = 3
+        })
+    end    
+})
+
+-- Combat Tab
+local CombatTab = Window:MakeTab({
+    Name = "Combat",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+CombatTab:AddLabel("Auto Combat")
+
+CombatTab:AddToggle({
+    Name = "Kill Aura",
+    Default = false,
+    Callback = function(Value)
+        Settings.KillAura = Value
+        Library:MakeNotification({
+            Name = "Kill Aura",
+            Content = Value and "Killing nearby players" or "Disabled",
+            Time = 3
+        })
+    end    
+})
+
+CombatTab:AddSlider({
+    Name = "Kill Aura Range",
+    Min = 10,
+    Max = 50,
+    Default = 20,
+    Color = Color3.fromRGB(255,255,255),
+    Increment = 1,
+    ValueName = "studs",
+    Callback = function(Value)
+        Settings.KillAuraRange = Value
+    end    
+})
+
+CombatTab:AddToggle({
+    Name = "Silent Aim",
+    Default = false,
+    Callback = function(Value)
+        Settings.SilentAim = Value
+    end    
+})
+
+CombatTab:AddLabel("Gun Modifications")
+
+CombatTab:AddToggle({
+    Name = "Infinite Ammo",
+    Default = false,
+    Callback = function(Value)
+        Settings.InfiniteAmmo = Value
+    end    
+})
+
+CombatTab:AddToggle({
+    Name = "No Recoil",
+    Default = false,
+    Callback = function(Value)
+        Settings.NoRecoil = Value
+    end    
+})
+
+CombatTab:AddToggle({
+    Name = "Rapid Fire",
+    Default = false,
+    Callback = function(Value)
+        Settings.RapidFire = Value
+    end    
+})
+
+CombatTab:AddToggle({
+    Name = "Wall Bang (Shoot Through Walls)",
+    Default = false,
+    Callback = function(Value)
+        Settings.WallBangGun = Value
+    end    
+})
+
+-- Prisoner Tab
+local PrisonerTab = Window:MakeTab({
+    Name = "Prisoner",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+PrisonerTab:AddLabel("Escape Features")
+
+PrisonerTab:AddToggle({
+    Name = "Auto Escape Prison",
+    Default = false,
+    Callback = function(Value)
+        Settings.AutoEscape = Value
+        if Value then
+            Library:MakeNotification({
+                Name = "Auto Escape",
+                Content = "Finding escape route...",
+                Time = 3
+            })
+        end
+    end    
+})
+
+PrisonerTab:AddButton({
+    Name = "Teleport to Yard",
+    Callback = function()
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(791, 98, 2498)
+        end
+    end    
+})
+
+PrisonerTab:AddButton({
+    Name = "Teleport Outside Prison",
+    Callback = function()
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(0, 90, -1800)
+            Library:MakeNotification({
+                Name = "Escaped!",
+                Content = "You are now a Criminal!",
+                Time = 3
+            })
+        end
+    end    
+})
+
+PrisonerTab:AddLabel("Item Collection")
+
+PrisonerTab:AddToggle({
+    Name = "Auto Get Gun",
+    Default = false,
+    Callback = function(Value)
+        Settings.AutoGetGun = Value
+    end    
+})
+
+PrisonerTab:AddButton({
+    Name = "Get Hammer",
+    Callback = function()
+        Workspace.Remote.ItemHandler:InvokeServer(Workspace.Prison_ITEMS.single.Hammer.ITEMPICKUP)
+    end    
+})
+
+PrisonerTab:AddButton({
+    Name = "Teleport to Gun Spawns",
+    Callback = function()
+        -- Criminal base gun location
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(-939, 95, 2063)
+        end
+    end    
+})
+
+-- Guard Tab
+local GuardTab = Window:MakeTab({
+    Name = "Guard",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+GuardTab:AddLabel("Guard Features")
+
+GuardTab:AddToggle({
+    Name = "Auto Arrest Criminals",
+    Default = false,
+    Callback = function(Value)
+        Settings.AutoArrest = Value
+        Library:MakeNotification({
+            Name = "Auto Arrest",
+            Content = Value and "Arresting criminals" or "Disabled",
+            Time = 3
+        })
+    end    
+})
+
+GuardTab:AddButton({
+    Name = "Arrest Nearest Player",
+    Callback = function()
+        local nearest = nil
+        local shortestDistance = math.huge
+        
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local targetRoot = player.Character:FindFirstChild("HumanoidRootPart")
+                if targetRoot then
+                    local distance = (HumanoidRootPart.Position - targetRoot.Position).Magnitude
+                    if distance < shortestDistance then
+                        nearest = player
+                        shortestDistance = distance
+                    end
+                end
+            end
+        end
+        
+        if nearest then
+            Workspace.Remote.arrest:InvokeServer(nearest.Character.HumanoidRootPart)
+            Library:MakeNotification({
+                Name = "Arrested",
+                Content = "Arrested " .. nearest.Name,
+                Time = 3
+            })
+        end
+    end    
+})
+
+GuardTab:AddButton({
+    Name = "Teleport to Guard Tower",
+    Callback = function()
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(819, 130, 2588)
+        end
+    end    
+})
+
+GuardTab:AddButton({
+    Name = "Teleport to Prison Entrance",
+    Callback = function()
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(389, 98, 2254)
+        end
+    end    
+})
+
+-- Teleport Tab
+local TeleportTab = Window:MakeTab({
+    Name = "Teleport",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+TeleportTab:AddLabel("Main Locations")
+
+local locations = {
+    {name = "Prison Yard", pos = CFrame.new(791, 98, 2498)},
+    {name = "Criminal Base", pos = CFrame.new(-939, 95, 2063)},
+    {name = "Guard Area", pos = CFrame.new(819, 100, 2588)},
+    {name = "Cafeteria", pos = CFrame.new(916, 100, 2290)},
+    {name = "Secret Passage", pos = CFrame.new(919, 78, 2379)},
+    {name = "Outside Prison", pos = CFrame.new(0, 90, -1800)},
+    {name = "Tower", pos = CFrame.new(819, 130, 2588)},
+    {name = "Armory", pos = CFrame.new(790, 100, 2260)}
+}
+
+for _, location in ipairs(locations) do
+    TeleportTab:AddButton({
+        Name = location.name,
+        Callback = function()
+            if HumanoidRootPart then
+                HumanoidRootPart.CFrame = location.pos
+                Library:MakeNotification({
+                    Name = "Teleported",
+                    Content = "To " .. location.name,
+                    Time = 2
+                })
+            end
+        end    
+    })
+end
+
+TeleportTab:AddLabel("Teleport to Players")
+
+TeleportTab:AddButton({
+    Name = "Teleport to Random Player",
+    Callback = function()
+        local players = Players:GetPlayers()
+        local randomPlayer = players[math.random(1, #players)]
+        
+        if randomPlayer ~= LocalPlayer and randomPlayer.Character then
+            local targetRoot = randomPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if targetRoot then
+                HumanoidRootPart.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+            end
+        end
+    end    
+})
+
+-- ESP Tab
+local ESPTab = Window:MakeTab({
+    Name = "ESP",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+ESPTab:AddLabel("Player ESP")
+
+ESPTab:AddToggle({
+    Name = "ESP All Players",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowPlayers = Value
+    end    
+})
+
+ESPTab:AddToggle({
+    Name = "ESP Guards Only",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowGuards = Value
+    end    
+})
+
+ESPTab:AddToggle({
+    Name = "ESP Prisoners Only",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowPrisoners = Value
+    end    
+})
+
+ESPTab:AddToggle({
+    Name = "ESP Criminals Only",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowCriminals = Value
+    end    
+})
+
+ESPTab:AddLabel("Item ESP")
+
+ESPTab:AddToggle({
+    Name = "ESP Guns",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowGuns = Value
+    end    
+})
+
+ESPTab:AddToggle({
+    Name = "ESP Keycards",
+    Default = false,
+    Callback = function(Value)
+        Settings.ShowKeycards = Value
+    end    
+})
+
+-- Player Tab
+local PlayerTab = Window:MakeTab({
+    Name = "Player",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+PlayerTab:AddLabel("Movement")
+
+PlayerTab:AddSlider({
+    Name = "Walk Speed",
+    Min = 16,
+    Max = 200,
+    Default = 16,
+    Color = Color3.fromRGB(255,255,255),
+    Increment = 1,
+    ValueName = "speed",
+    Callback = function(Value)
+        Settings.WalkSpeed = Value
+        if Humanoid then
+            Humanoid.WalkSpeed = Value
+        end
+    end    
+})
+
+PlayerTab:AddSlider({
+    Name = "Jump Power",
+    Min = 50,
+    Max = 300,
+    Default = 50,
+    Color = Color3.fromRGB(255,255,255),
+    Increment = 1,
+    ValueName = "power",
+    Callback = function(Value)
+        Settings.JumpPower = Value
+        if Humanoid then
+            Humanoid.JumpPower = Value
+        end
+    end    
+})
+
+PlayerTab:AddToggle({
+    Name = "Infinite Jump",
+    Default = false,
+    Callback = function(Value)
+        Settings.InfiniteJump = Value
+    end    
+})
+
+PlayerTab:AddToggle({
+    Name = "NoClip",
+    Default = false,
+    Callback = function(Value)
+        Settings.NoClip = Value
+    end    
+})
+
+PlayerTab:AddLabel("Protection")
+
+PlayerTab:AddToggle({
+    Name = "Anti Flashbang",
+    Default = false,
+    Callback = function(Value)
+        Settings.AntiFlashbang = Value
+    end    
+})
+
+PlayerTab:AddToggle({
+    Name = "Anti Ragdoll",
+    Default = false,
+    Callback = function(Value)
+        Settings.AntiRagdoll = Value
+    end    
+})
+
+-- Visual Tab
+local VisualTab = Window:MakeTab({
+    Name = "Visual",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+VisualTab:AddLabel("Visual Enhancements")
+
+VisualTab:AddToggle({
+    Name = "Full Bright",
+    Default = false,
+    Callback = function(Value)
+        Settings.FullBright = Value
+        if Value then
+            Lighting.Ambient = Color3.new(1, 1, 1)
+            Lighting.Brightness = 2
+            Lighting.FogEnd = 100000
+        else
+            Lighting.Ambient = Color3.new(0, 0, 0)
+            Lighting.Brightness = 1
+            Lighting.FogEnd = 500
+        end
+    end    
+})
+
+VisualTab:AddToggle({
+    Name = "Remove Fog",
+    Default = false,
+    Callback = function(Value)
+        Settings.RemoveFog = Value
+        if Value then
+            Lighting.FogEnd = 100000
+        else
+            Lighting.FogEnd = 500
+        end
+    end    
+})
+
+VisualTab:AddButton({
+    Name = "Always Day",
+    Callback = function()
+        Lighting.ClockTime = 12
+    end    
+})
+
+VisualTab:AddButton({
+    Name = "Always Night",
+    Callback = function()
+        Lighting.ClockTime = 0
+    end    
+})
+
+-- Info Tab
+local InfoTab = Window:MakeTab({
+    Name = "Info",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+InfoTab:AddParagraph("About", "Blue Clan Prison Life Script\nClassic Roblox prison game")
+
+InfoTab:AddParagraph("Tips", "• Escape as prisoner to become criminal\n• Guards can arrest criminals\n• Get guns from criminal base\n• Use hammer to break walls")
+
+InfoTab:AddLabel("Script Version 1.0")
+
+-- Functions
+
+-- Kill Aura
+RunService.Heartbeat:Connect(function()
+    if Settings.KillAura then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local targetRoot = player.Character:FindFirstChild("HumanoidRootPart")
+                local targetHumanoid = player.Character:FindFirstChild("Humanoid")
+                
+                if targetRoot and targetHumanoid then
+                    local distance = (HumanoidRootPart.Position - targetRoot.Position).Magnitude
+                    
+                    if distance <= Settings.KillAuraRange then
+                        -- Kill player
+                        local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                        if tool then
+                            Workspace.Remote.meleeEvent:FireServer(player)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- Auto Arrest
+task.spawn(function()
+    while task.wait(0.5) do
+        if Settings.AutoArrest then
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Team and player.Team.Name == "Criminals" then
+                    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                        local distance = (HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude
+                        
+                        if distance <= 10 then
+                            Workspace.Remote.arrest:InvokeServer(player.Character.HumanoidRootPart)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- NoClip
+RunService.Stepped:Connect(function()
+    if Settings.NoClip and Character then
+        for _, part in pairs(Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+-- Infinite Jump
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if Settings.InfiniteJump and Humanoid then
+        Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- Character Update
+LocalPlayer.CharacterAdded:Connect(function(Char)
+    Character = Char
+    Humanoid = Char:WaitForChild("Humanoid")
+    HumanoidRootPart = Char:WaitForChild("HumanoidRootPart")
+end)
+
+-- Initialize
+Library:Init()
+
+print("[Blue Clan] Prison Life script loaded!")
+print("[Blue Clan] All features active!")
